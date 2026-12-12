@@ -33,9 +33,9 @@ def finish(db: Session, job: ProcessingJob, outcome: str, error: str | None = No
             job.payload = None
 
 
-def claim_next(db: Session) -> Claim | None:
+def claim_next(db: Session, *, only: UUID | None = None) -> Claim | None:
     now = datetime.now(UTC)
-    job = db.scalar(
+    query = (
         select(ProcessingJob)
         .where(
             or_(
@@ -50,6 +50,16 @@ def claim_next(db: Session) -> Claim | None:
         .limit(1)
         .with_for_update(skip_locked=True)
     )
+    pilot = ProcessingJob.payload["pilot"].as_boolean()
+    if only is None:
+        query = query.where(pilot.is_not(True))
+    else:
+        query = query.where(
+            ProcessingJob.id == only,
+            ProcessingJob.kind == "collect",
+            pilot.is_(True),
+        )
+    job = db.scalar(query)
     if job is None:
         return None
     if job.cancel_requested:

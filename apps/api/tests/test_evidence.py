@@ -1,3 +1,5 @@
+import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -12,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from eiradar.config import settings
 from eiradar.db import engine
-from eiradar.evidence import worker
+from eiradar.evidence import admin, worker
 from eiradar.evidence.connectors import AcquisitionError, Page, Window, normalize, parse_page
 from eiradar.evidence.governance import Review, enqueue_collection, review_source
 from eiradar.evidence.jobs import claim_next, owned
@@ -322,11 +324,13 @@ def test_only_conditional_sources_are_seeded(client):
     assert client.post("/api/sources", json={"operation": "ready"}).status_code == 405
 
 
-def test_offline_pilot_budget_is_cumulative(monkeypatch):
+@pytest.mark.parametrize("pilot", [False, True], ids=["offline", "after_qualification_change"])
+def test_pilot_budget_is_cumulative(monkeypatch, pilot):
     monkeypatch.setattr(settings(), "external_collections", True)
     monkeypatch.setattr(worker, "fetch_page", lambda *_: pytest.fail("unexpected acquisition"))
     with Session(engine()) as db, db.begin():
-        review_source(db, "pncp", allowed_review())
+        qualification = "real_pilot_validated" if pilot else "offline_validated"
+        review_source(db, "pncp", allowed_review(qualification=qualification))
         db.add(
             ProcessingJob(
                 kind="collect",
@@ -338,9 +342,10 @@ def test_offline_pilot_budget_is_cumulative(monkeypatch):
                 created_at=datetime.now(UTC) - timedelta(days=1),
             )
         )
-        identifier = enqueue_collection(db, "pncp", WINDOW).id
+        window = Window(WINDOW.start, WINDOW.start) if pilot else WINDOW
+        identifier = enqueue_collection(db, "pncp", window, pilot=pilot).id
     for _ in range(3):
-        worker.run_once(Event())
+        worker.run_once(Event(), only=identifier if pilot else None)
     with Session(engine()) as db:
         job = db.get(ProcessingJob, identifier)
         assert job.request_count == 0 and not job.complete
@@ -363,3 +368,93 @@ def test_matching_references_do_not_merge_identities(client):
             "relation": "possible_duplicate",
         }
     ]
+
+
+def test_targeted_pilot_checks_policy_and_reports_retained_evidence(client, monkeypatch, capsys):
+    account(client, "pilot-review@example.com")
+    monkeypatch.setattr(settings(), "external_collections", True)
+    day = Window(WINDOW.start, WINDOW.start)
+    with Session(engine()) as db, db.begin():
+        with pytest.raises(AcquisitionError, match="source_not_authorized"):
+            enqueue_collection(db, "ted", day, pilot=True)
+        review_source(db, "ted", allowed_review(share=False))
+        with pytest.raises(AcquisitionError, match="invalid_pilot_configuration"):
+            enqueue_collection(db, "ted", WINDOW, pilot=True)
+        job_id = enqueue_collection(db, "ted", day, pilot=True).id
+
+    observed = parse_page("ted", (FIXTURES / "ted.json").read_bytes(), 1)
+    calls = []
+
+    def fetch(source, window, page, page_size):
+        calls.append((source, window, page, page_size))
+        return Page(observed.entries, True)
+
+    monkeypatch.setattr(worker, "fetch_page", fetch)
+    worker.run_once(Event())
+    assert calls == []
+    assert worker.run_once(Event(), only=job_id)
+    assert calls == [("ted", day, 1, 1)]
+    # Retention is permitted for this fixture. Sharing is not.
+    assert client.get("/api/evidence").json()["items"] == []
+
+    monkeypatch.setattr(sys, "argv", ["admin", "inspect", str(job_id)])
+    admin.main()
+    output = capsys.readouterr().out
+    report = json.loads(output)
+    assert report["state"] == "succeeded" and not report["complete"]
+    assert report["error_code"] == "limit_reached"
+    assert report["requests_reserved"] == report["valid_responses"] == report["normalized"] == 1
+    assert report["persisted_writes"] == report["retained_revisions"] == 1
+    assert report["retained_references"] == 1
+    assert "Evaluation equipment" not in output
+
+
+def test_targeted_pilot_cannot_retry_http(monkeypatch):
+    monkeypatch.setattr(settings(), "external_collections", True)
+    with Session(engine()) as db, db.begin():
+        review_source(db, "ted", allowed_review())
+        job_id = enqueue_collection(db, "ted", Window(WINDOW.start, WINDOW.start), pilot=True).id
+
+    def rate_limited(*_args):
+        raise AcquisitionError("http_429", retry=True, delay=1)
+
+    monkeypatch.setattr(worker, "fetch_page", rate_limited)
+    assert worker.run_once(Event(), only=job_id)
+    assert not worker.run_once(Event(), only=job_id)
+    with Session(engine()) as db:
+        job = db.get(ProcessingJob, job_id)
+        assert job is not None and job.state == "failed"
+        assert job.request_count == 1 and job.error_code == "http_429"
+
+
+def test_ted_localized_titles_preserve_order_independent_digest():
+    from eiradar.evidence.normalize import digest
+
+    data = {
+        "publication-number": "synthetic-multilingual",
+        "notice-title": {"DEU": "Wartung", "ENG": "Maintenance", "POR": "Manutenção"},
+        "contact-name": "Unnecessary synthetic person",
+    }
+    record = normalize("ted", data)
+    assert record.title == "Manutenção"
+    assert record.language is None
+    assert record.localized_titles == {"deu": "Wartung", "eng": "Maintenance", "por": "Manutenção"}
+    assert "Unnecessary synthetic person" not in record.model_dump_json()
+    reordered = {**data, "notice-title": dict(reversed(list(data["notice-title"].items())))}
+    assert digest(normalize("ted", reordered)) == digest(record)
+    no_preference = normalize(
+        "ted", {**data, "notice-title": {"DEU": "Wartung", "FRA": "Entretien"}}
+    )
+    assert no_preference.title is None and "title" not in no_preference.missing_fields()
+
+
+def test_pncp_preserves_homologation_and_uses_only_official_reference():
+    candidate = parse_page("pncp", (FIXTURES / "pncp.json").read_bytes(), 1).entries[0]
+    normal = normalize("pncp", candidate)
+    assert normal.url is None
+    assert [amount.meaning for amount in normal.amounts] == ["estimated", "homologated"]
+    assert normal.amounts[1].amount == Decimal("10000.25")
+    link = "https://pncp.gov.br/app/editais/synthetic"
+    assert normalize("pncp", {**candidate, "linkSistemaOrigem": link}).url == link
+    external = "https://pncp.gov.br.example.com/synthetic"
+    assert normalize("pncp", {**candidate, "linkSistemaOrigem": external}).url is None

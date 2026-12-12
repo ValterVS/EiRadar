@@ -93,3 +93,5 @@ O Compose também inicia o worker de evidências. Consulte `/pt-BR/workspace/evi
 - [Revisão e estado dos conectores](docs/sources/review.md)
 - [Operação e controles do worker](docs/security/acquisition.md)
 - [Contrato de importação privada](docs/methodology/private-imports.md)
+
+O piloto mínimo de fonte externa usa um projeto Compose separado e revisão explícita de política. [Procedimento de homologação no Windows](docs/sources/pilot-windows.md).

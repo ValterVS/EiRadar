@@ -2,19 +2,26 @@
 
 import argparse
 import json
+import sys
 from datetime import date
 from pathlib import Path
 from uuid import UUID
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from eiradar.db import engine
 from eiradar.evidence.connectors import AcquisitionError, Window
 from eiradar.evidence.governance import Review, enqueue_collection, review_source
 from eiradar.evidence.jobs import finish
-from eiradar.evidence.models import CollectionRequest, ProcessingAttempt, ProcessingJob
+from eiradar.evidence.models import (
+    CollectionRequest,
+    Evidence,
+    EvidenceRevision,
+    ProcessingAttempt,
+    ProcessingJob,
+)
 from eiradar.evidence.schemas import JobSummary
 
 
@@ -28,6 +35,7 @@ def main() -> None:
     queue.add_argument("source")
     queue.add_argument("start", type=date.fromisoformat)
     queue.add_argument("end", type=date.fromisoformat)
+    queue.add_argument("--pilot", action="store_true")
     for name in ("inspect", "cancel"):
         operation = commands.add_parser(name)
         operation.add_argument("job", type=UUID)
@@ -35,10 +43,17 @@ def main() -> None:
     try:
         with Session(engine()) as db, db.begin():
             if args.command == "review":
-                review_source(db, args.source, Review.read(args.file))
+                policy = (
+                    Review.model_validate_json(sys.stdin.buffer.read(8193))
+                    if args.file == Path("-")
+                    else Review.read(args.file)
+                )
+                review_source(db, args.source, policy)
                 print(json.dumps({"source": args.source, "state": "review_recorded"}))
             elif args.command == "enqueue":
-                job = enqueue_collection(db, args.source, Window(args.start, args.end))
+                job = enqueue_collection(
+                    db, args.source, Window(args.start, args.end), pilot=args.pilot
+                )
                 print(JobSummary.model_validate(job).model_dump_json())
             else:
                 query = select(ProcessingJob).where(
@@ -66,12 +81,36 @@ def main() -> None:
                     )
                     .order_by(ProcessingAttempt.number)
                 ).all()
+                retained, families, buyers, official_references = db.execute(
+                    select(
+                        func.count(),
+                        func.count(func.distinct(Evidence.family_key)),
+                        func.count(func.distinct(EvidenceRevision.buyer_id)),
+                        func.count(EvidenceRevision.url),
+                    )
+                    .select_from(EvidenceRevision)
+                    .join(Evidence, Evidence.id == EvidenceRevision.evidence_id)
+                    .where(EvidenceRevision.job_id == job.id)
+                ).one()
+                coverage = job.payload or {}
                 print(
                     json.dumps(
                         {
                             **JobSummary.model_validate(job).model_dump(mode="json"),
                             "source": job.source_id,
                             "pages": job.checkpoint,
+                            "policy_version": job.policy_version,
+                            "connector_version": coverage.get("connector"),
+                            "window": {"start": coverage.get("start"), "end": coverage.get("end")},
+                            "pilot": coverage.get("pilot", False),
+                            "requests_reserved": job.request_count,
+                            "valid_responses": sum(call.outcome == "received" for call in requests),
+                            "normalized": job.accepted + job.revised + job.duplicates,
+                            "persisted_writes": job.accepted + job.revised,
+                            "retained_revisions": retained,
+                            "known_families": families,
+                            "known_buyers": buyers,
+                            "retained_references": official_references,
                             "requests": [
                                 {
                                     "number": call.number,

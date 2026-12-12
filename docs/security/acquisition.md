@@ -28,3 +28,9 @@ docker compose exec worker python -m eiradar.evidence.admin cancel <id-da-tarefa
 ```
 
 Os comandos de revisão e coleta pressupõem submissão dos termos verificados e configuração deliberada. A configuração padrão mantém todas as candidatas desabilitadas. A saída de diagnóstico enumera contadores, tentativas e páginas, sem corpos de respostas ou credenciais. O health check usa heartbeat local do processo. Alterações de rede para lançamento pedem validação independente.
+
+## Piloto sem agendamento
+
+Use o [procedimento de homologação local](../sources/pilot-windows.md) para revisar explicitamente a política antes de criar uma tarefa `enqueue --pilot`. Um worker iniciado com `--pilot-job` só pode tomar a tarefa de piloto indicada. A fila geral deixa essas tarefas para o operador. O piloto exige um dia, limita uma requisição e uma entrada e usa o teto cumulativo por fonte mesmo se a qualificação técnica tiver sido alterada. A saída de `inspect` informa reservas, respostas válidas e gravações efetivamente retidas sem incluir conteúdo de evidências.
+
+O TED preserva o conjunto de títulos e usa uma preferência explícita de idioma para exibição. O idioma original fica indefinido quando o contrato oferece apenas traduções. O PNCP preserva valor homologado separadamente e aceita como referência de origem apenas links HTTPS do próprio portal. Links individuais ausentes ficam nulos até a rota canônica ser confirmada.

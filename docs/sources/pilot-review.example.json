@@ -1,0 +1,18 @@
+{
+  "governance": "conditional",
+  "operation": "disabled",
+  "qualification": "offline_validated",
+  "terms_url": null,
+  "license": null,
+  "attribution": null,
+  "review_reference": "Modelo local, revisão de escopo ainda pendente",
+  "reviewed_by": "Preencher pelo responsável",
+  "collect": false,
+  "commercial": false,
+  "store": false,
+  "share": false,
+  "retention_days": 7,
+  "request_limit": 1,
+  "record_limit": 1,
+  "interval_hours": null
+}

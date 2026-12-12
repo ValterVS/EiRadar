@@ -104,10 +104,14 @@ def review_source(db: Session, source_id: str, review: Review) -> None:
         db.execute(delete(Evidence).where(Evidence.source_id == source.id))
 
 
-def enqueue_collection(db: Session, source_id: str, window: Window) -> ProcessingJob:
+def enqueue_collection(
+    db: Session, source_id: str, window: Window, *, pilot: bool = False
+) -> ProcessingJob:
     source, policy = load_policy(db, source_id, lock=True)
     if not settings().external_collections or not authorized(source, policy):
         raise AcquisitionError("source_not_authorized")
+    if pilot and (settings().external_schedule or window.start != window.end):
+        raise AcquisitionError("invalid_pilot_configuration")
     last = db.scalar(
         select(ProcessingJob)
         .where(ProcessingJob.source_id == source.id)
@@ -126,6 +130,7 @@ def enqueue_collection(db: Session, source_id: str, window: Window) -> Processin
             "start": window.start.isoformat(),
             "end": window.end.isoformat(),
             "connector": source.connector_version,
+            "pilot": pilot,
         },
     )
     db.add(job)

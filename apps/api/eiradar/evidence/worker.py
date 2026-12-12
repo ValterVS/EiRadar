@@ -7,6 +7,7 @@ import signal
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from threading import Event
+from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy import func, select, text
@@ -88,14 +89,15 @@ def process_step(claim: Claim) -> bool:
         check_collection(db, job)
         assert job.source_id is not None and job.payload is not None
         registry, policy = load_policy(db, job.source_id)
-        page_size = min(PAGE_SIZE, policy.record_limit)
-        if (
-            job.request_count >= policy.request_limit
-            or job.received + page_size > policy.record_limit
-        ):
-            finish(db, job, "succeeded", "limit_reached")
+        pilot = job.payload.get("pilot") is True
+        if pilot and settings().external_schedule:
+            raise AcquisitionError("invalid_pilot_configuration")
+        request_limit = 1 if pilot else policy.request_limit
+        page_size = 1 if pilot else min(PAGE_SIZE, policy.record_limit)
+        if job.request_count >= request_limit or job.received + page_size > policy.record_limit:
+            finish(db, job, "succeeded" if job.checkpoint else "failed", "limit_reached")
             return False
-        if registry.qualification == "offline_validated":
+        if pilot or registry.qualification == "offline_validated":
             requests, records = db.execute(
                 select(
                     func.coalesce(func.sum(ProcessingJob.request_count), 0),
@@ -103,7 +105,7 @@ def process_step(claim: Claim) -> bool:
                 ).where(ProcessingJob.source_id == registry.id)
             ).one()
             if requests >= 20 or records + page_size > 200:
-                finish(db, job, "succeeded", "pilot_budget_reached")
+                finish(db, job, "failed", "pilot_budget_reached")
                 return False
         source = job.source_id
         request_number = job.request_count + 1
@@ -125,7 +127,9 @@ def process_step(claim: Claim) -> bool:
                 request = db.get(CollectionRequest, (job.id, request_number))
                 if request is not None:
                     request.outcome = error.code
-                retry_or_fail(db, job, error.code, error.retry, error.delay)
+                retry_or_fail(
+                    db, job, error.code, error.retry and request_number < request_limit, error.delay
+                )
         return False
 
     with Session(engine()) as db, db.begin():
@@ -200,10 +204,11 @@ def schedule(db: Session) -> None:
         source.next_collection = now + timedelta(hours=source.interval_hours)
 
 
-def run_once(stop: Event) -> bool:
+def run_once(stop: Event, *, only: UUID | None = None) -> bool:
     with Session(engine()) as db, db.begin():
-        schedule(db)
-        claim = claim_next(db)
+        if only is None:
+            schedule(db)
+        claim = claim_next(db, only=only)
     if claim is None:
         return False
     try:
@@ -254,7 +259,9 @@ def run_once(stop: Event) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--health", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--health", action="store_true")
+    mode.add_argument("--pilot-job", type=UUID)
     args = parser.parse_args()
     if args.health:
         if (
@@ -267,6 +274,15 @@ def main() -> None:
     stop = Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
+    if args.pilot_job:
+        if not settings().external_collections or settings().external_schedule:
+            parser.exit(1, "invalid_pilot_configuration\n")
+        with Session(engine()) as db:
+            job = db.get(ProcessingJob, args.pilot_job)
+            if job is None or job.kind != "collect" or not (job.payload or {}).get("pilot"):
+                parser.exit(1, "unknown_pilot_job\n")
+        run_once(stop, only=args.pilot_job)
+        return
     while not stop.is_set():
         try:
             if run_once(stop):
