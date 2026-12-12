@@ -84,3 +84,12 @@ O Playwright espera a aplicação e o banco descartável em execução, por padr
 - [Governança de fontes](docs/sources/governance.md)
 
 A identidade visual é uma proposta para avaliação do proprietário. Verificação de e-mail e recuperação de senha serão necessárias para a homologação comercial.
+
+## Evidências e worker
+
+O Compose também inicia o worker de evidências. Consulte `/pt-BR/workspace/evidence`, `/pt-BR/workspace/sources` e `/pt-BR/workspace/imports` após entrar. A instância vem sem registros de mercado, com as coletas externas desabilitadas. A importação privada funciona com o mesmo comando de inicialização no Linux, macOS e PowerShell.
+
+- [Arquitetura de aquisição e ledger](docs/architecture/evidence.md)
+- [Revisão e estado dos conectores](docs/sources/review.md)
+- [Operação e controles do worker](docs/security/acquisition.md)
+- [Contrato de importação privada](docs/methodology/private-imports.md)

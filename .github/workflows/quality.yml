@@ -59,7 +59,9 @@ jobs:
           uv run alembic upgrade head
           uv run alembic check
           uv run alembic downgrade base
+          uv run alembic upgrade 0001
           uv run alembic upgrade head
+          uv run alembic check
           uv run pytest
           uv run python export_contract.py > ../../packages/contracts/openapi.json
       - name: Frontend and contracts
@@ -77,6 +79,8 @@ jobs:
         run: |
           docker compose up --build --wait --wait-timeout 120
           curl --fail http://localhost:3000/api/ready
+          docker compose restart worker
+          docker compose up --wait --wait-timeout 60
           cd apps/web
           npx playwright install --with-deps chromium
           EIRADAR_SCREENSHOTS="${{ github.workspace }}/artifacts/review" npm run e2e

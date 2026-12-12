@@ -1,6 +1,6 @@
 # Arquitetura da fundação
 
-A aplicação usa um monólito modular em FastAPI, com domínio de contas em `apps/api/eiradar/accounts`. A interface Next.js usa App Router e guarda as responsabilidades de apresentação e mediação HTTP. O PostgreSQL 17 concentra transações, sessões e auditoria. A futura execução assíncrona poderá usar outro processo com os mesmos módulos de domínio. Os limites deverão ser revistos quando os fluxos de coleta e evidências forem definidos.
+A aplicação usa um monólito modular em FastAPI, com domínio de contas em `apps/api/eiradar/accounts`. A interface Next.js usa App Router e guarda as responsabilidades de apresentação e mediação HTTP. O PostgreSQL 17 concentra transações, sessões e auditoria. O worker de evidências executa em outro processo com os mesmos módulos de domínio. Os limites deverão ser revistos quando os fluxos de coleta e evidências forem definidos.
 
 ```mermaid
 flowchart LR
