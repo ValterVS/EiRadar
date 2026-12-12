@@ -10,14 +10,23 @@ const allowed = new Set([
   "POST account/password",
   "PATCH account/profile",
   "PATCH account/preferences",
+  "GET sources",
+  "GET evidence",
+  "GET imports",
+  "POST evidence",
+  "POST imports",
+  "POST imports/preview",
 ]);
 
 type Context = { params: Promise<{ path: string[] }> };
-const maxBodyBytes = 4096;
+const evidencePath = /^evidence\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const cancelPath = /^imports\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/cancel$/;
 
 async function forward(request: Request, { params }: Context) {
   const path = (await params).path.join("/");
-  if (!allowed.has(`${request.method} ${path}`)) {
+  const detail = ["GET", "DELETE"].includes(request.method) && evidencePath.test(path);
+  const cancel = request.method === "POST" && cancelPath.test(path);
+  if (!allowed.has(`${request.method} ${path}`) && !detail && !cancel) {
     return Response.json({ code: "not_found" }, { status: 404 });
   }
   const headers = new Headers();
@@ -27,6 +36,8 @@ async function forward(request: Request, { params }: Context) {
   }
 
   // Bound the actual stream even when Content-Length is missing or inaccurate.
+  const maxBodyBytes = ["imports", "imports/preview"].includes(path) ? 400_000
+    : path === "evidence" ? 50_000 : 4096;
   const bytes = new Uint8Array(maxBodyBytes);
   let length = 0;
   const reader = request.body?.getReader();
@@ -44,7 +55,14 @@ async function forward(request: Request, { params }: Context) {
   }
 
   try {
-    const upstream = await fetch(`${backendOrigin()}/api/${path}`, {
+    const target = new URL(`/api/${path}`, backendOrigin());
+    if (request.method === "GET" && ["evidence", "imports", "sources"].some((prefix) =>
+      path === prefix || (prefix === "evidence" && detail))) {
+      const search = new URL(request.url).search;
+      if (search.length > 2048) return Response.json({ code: "invalid_input" }, { status: 400 });
+      target.search = search;
+    }
+    const upstream = await fetch(target, {
       method: request.method,
       headers,
       body: length ? bytes.slice(0, length) : undefined,
@@ -67,4 +85,4 @@ async function forward(request: Request, { params }: Context) {
   }
 }
 
-export { forward as GET, forward as POST, forward as PATCH };
+export { forward as GET, forward as POST, forward as PATCH, forward as DELETE };
