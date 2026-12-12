@@ -71,19 +71,22 @@ jobs:
           npm run lint
           npm run typecheck
           npm test
-          npm run build
-      - name: Playwright
+      - name: Compose build, health checks, and Playwright
+        env:
+          POSTGRES_PASSWORD: ci-compose-db-password-example-only
         run: |
-          (cd apps/api && exec uv run uvicorn eiradar.main:app --port 8100 --no-access-log) > /tmp/eiradar-api.log 2>&1 &
-          (cd apps/web && HOSTNAME=127.0.0.1 npm run start) > /tmp/eiradar-web.log 2>&1 &
-          for attempt in {1..45}; do
-            if curl --fail --silent http://localhost:3000/api/ready; then break; fi
-            sleep 1
-          done
+          docker compose up --build --wait --wait-timeout 120
           curl --fail http://localhost:3000/api/ready
           cd apps/web
           npx playwright install --with-deps chromium
           EIRADAR_SCREENSHOTS="${{ github.workspace }}/artifacts/review" npm run e2e
+      - name: Collect container logs
+        if: always()
+        env:
+          POSTGRES_PASSWORD: ci-compose-db-password-example-only
+        run: |
+          mkdir -p artifacts
+          docker compose logs --no-color > artifacts/compose.log
       - name: Dependency security
         run: |
           (cd apps/web && npm audit --audit-level=high)
@@ -98,5 +101,4 @@ jobs:
           path: |
             artifacts/review/
             apps/web/test-results/
-            /tmp/eiradar-api.log
-            /tmp/eiradar-web.log
+            artifacts/compose.log
