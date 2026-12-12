@@ -16,6 +16,7 @@ from eiradar.accounts.router import router
 from eiradar.accounts.schemas import Status
 from eiradar.config import settings
 from eiradar.db import Database
+from eiradar.evidence.router import router as evidence_router
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -35,6 +36,7 @@ app = FastAPI(
     openapi_url=None,
 )
 app.include_router(router)
+app.include_router(evidence_router)
 
 
 @app.middleware("http")
@@ -87,6 +89,8 @@ def health() -> Status:
 def ready(db: Database, response: Response) -> Status:
     try:
         db.execute(text("SELECT id FROM users LIMIT 1"))
+        db.execute(text("SELECT id FROM sources LIMIT 1"))
+        db.execute(text("SELECT id FROM processing_jobs LIMIT 1"))
     except SQLAlchemyError:
         response.status_code = 503
         return Status(status="unavailable")

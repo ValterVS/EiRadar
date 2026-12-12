@@ -1,6 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+import eiradar.evidence.models  # noqa: F401 — register evidence metadata
 from eiradar.accounts.models import Base
 from eiradar.config import settings
 
