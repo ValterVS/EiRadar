@@ -59,7 +59,9 @@ jobs:
           uv run alembic upgrade head
           uv run alembic check
           uv run alembic downgrade base
+          uv run alembic upgrade 0001
           uv run alembic upgrade head
+          uv run alembic check
           uv run pytest
           uv run python export_contract.py > ../../packages/contracts/openapi.json
       - name: Frontend and contracts
@@ -77,9 +79,33 @@ jobs:
         run: |
           docker compose up --build --wait --wait-timeout 120
           curl --fail http://localhost:3000/api/ready
+          docker compose restart worker
+          docker compose up --wait --wait-timeout 60
           cd apps/web
           npx playwright install --with-deps chromium
           EIRADAR_SCREENSHOTS="${{ github.workspace }}/artifacts/review" npm run e2e
+      - name: PowerShell pilot denies unapproved sources
+        shell: pwsh
+        env:
+          POSTGRES_PASSWORD: ci-pilot-db-password-example-only
+        run: |
+          $pilotEnv = Join-Path $env:RUNNER_TEMP "eiradar-pilot.env"
+          Set-Content -Encoding utf8NoBOM -LiteralPath $pilotEnv -Value 'EXTERNAL_SCHEDULE=false'
+          try {
+            $PSNativeCommandUseErrorActionPreference = $false
+            $result = (& pwsh -NoProfile -File scripts/Invoke-SourcePilot.ps1 -Source ted -Date 2026-04-20 -EnvFile $pilotEnv -UseExistingImage 2>&1 | Out-String)
+            $exit = $LASTEXITCODE
+            Write-Host $result
+            if ($exit -eq 0 -or $result -notmatch 'source_not_authorized') {
+              throw 'The pilot must fail closed on the initial TED policy.'
+            }
+            $jobs = docker compose -p eiradar-source-pilots --env-file $pilotEnv exec -T db psql -U eiradar -d eiradar -tA -c "SELECT count(*) FROM collection_requests"
+            if ($LASTEXITCODE -ne 0 -or "$jobs".Trim() -ne '0') {
+              throw 'The rejected pilot must leave no request reservations.'
+            }
+          } finally {
+            docker compose -p eiradar-source-pilots --env-file $pilotEnv down
+          }
       - name: Collect container logs
         if: always()
         env:

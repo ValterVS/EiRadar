@@ -1,0 +1,1 @@
+{"releases":[{"ocid":"ocds-test-evaluation","id":"release-1","date":"2026-03-02T10:00:00Z","language":"en","tender":{"title":"Synthetic equipment tender","value":{"amount":32000.5,"currency":"GBP"},"status":"complete"},"contracts":[{"id":"contract-a","value":{"amount":28750,"currency":"GBP"}}]}],"links":{"next":"https://example.com/unverified-continuation"}}

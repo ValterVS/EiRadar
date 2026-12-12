@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { accountRequest, navigateAfterAccountChange } from "@/lib/browser";
+import { evidenceCopy } from "@/lib/evidence-copy";
 import { messages, type Locale } from "@/lib/i18n";
 import { FormMessage } from "./form-parts";
 
@@ -11,10 +12,13 @@ export function WorkspaceNav({ locale }: { locale: Locale }) {
   const pathname = usePathname();
   const copy = messages[locale];
   const base = `/${locale}/workspace`;
+  const evidence = evidenceCopy(locale);
   return (
     <nav className="workspace-nav" aria-label={copy.nav}>
-      {[[base, copy.overview], [`${base}/settings`, copy.settings]].map(([path, label]) => (
-        <Link key={path} href={path} aria-current={pathname === path ? "page" : undefined}>
+      {[[base, copy.overview], [`${base}/evidence`, evidence.evidence],
+        [`${base}/sources`, evidence.sources], [`${base}/imports`, evidence.imports],
+        [`${base}/settings`, copy.settings]].map(([path, label]) => (
+        <Link key={path} href={path} aria-current={pathname === path || (path !== base && pathname.startsWith(`${path}/`)) ? "page" : undefined}>
           {label}
         </Link>
       ))}

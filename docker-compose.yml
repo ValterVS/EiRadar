@@ -5,6 +5,8 @@ x-api-environment: &api-environment
   AUTH_RATE_SECRET: ${AUTH_RATE_SECRET:?Set AUTH_RATE_SECRET in .env}
   ENVIRONMENT: ${ENVIRONMENT:-development}
   SESSION_HOURS: ${SESSION_HOURS:-168}
+  EXTERNAL_COLLECTIONS: ${EXTERNAL_COLLECTIONS:-false}
+  EXTERNAL_SCHEDULE: ${EXTERNAL_SCHEDULE:-false}
 x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
@@ -43,6 +45,20 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
+  worker:
+    pull_policy: never
+    image: eiradar-api:local
+    environment: *api-environment
+    command: ["python", "-m", "eiradar.evidence.worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "eiradar.evidence.worker", "--health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    stop_grace_period: 25s
   web:
     build:
       context: .

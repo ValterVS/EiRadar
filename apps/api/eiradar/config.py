@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     auth_rate_secret: SecretStr = Field(min_length=32)
     environment: Literal["development", "test", "production"] = "development"
     session_hours: int = Field(default=168, ge=1, le=168)
+    external_collections: bool = False
+    external_schedule: bool = False
 
     @model_validator(mode="after")
     def validate_deployment(self) -> Self:
