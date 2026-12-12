@@ -32,6 +32,8 @@ test("synthetic evaluation of the private evidence and import workflows", async 
 
   await navigation.getByRole("link", { name: "Evidências" }).click();
   await expect(page.getByRole("heading", { name: "Nenhuma evidência encontrada" })).toBeVisible();
+  await page.goto("/pt-BR/workspace/evidence?start=invalid");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Não foi possível concluir a operação.");
   await navigation.getByRole("link", { name: "Importações" }).click();
   await page.getByText("Cadastro manual", { exact: true }).click();
   const manual = page.locator("details").filter({ hasText: "Cadastro manual" });

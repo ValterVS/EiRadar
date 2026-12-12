@@ -95,6 +95,7 @@ def review_source(db: Session, source_id: str, review: Review) -> None:
         else None
     )
     db.add(policy)
+    db.flush()
     if (
         policy.governance == "revoked"
         or not policy.store
