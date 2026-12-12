@@ -104,7 +104,7 @@ const en: typeof pt = {
   policy: "Terms and license", pendingPolicy: "Usage rights under review",
   coverageComplete: "Pagination complete", coveragePartial: "Partial coverage",
   sourceLimits: {
-    pncp: "The offline contract covers electronic auctions. Live coverage still needs measurement.",
+    pncp: "The offline contract covers electronic reverse auctions. Live coverage still needs measurement.",
     ted: "Only core notice fields have been tested. Live coverage remains unknown.",
     "find-a-tender": "Continuation between pages still needs validation.",
   },

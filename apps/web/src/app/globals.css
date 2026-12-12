@@ -336,3 +336,8 @@ main:focus { outline: none; }
 .csv-file-row label { cursor: pointer; }
 .csv-file-row span { overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
 .csv-file:focus-within .button { outline: 2px solid var(--focus); outline-offset: 4px; }
+@media (max-width: 640px) {
+  .evidence-filters .field:has(select[name="kind"]),
+  .evidence-filters .field:has(select[name="order"]),
+  .evidence-filters > button { grid-column: 1 / -1; }
+}
