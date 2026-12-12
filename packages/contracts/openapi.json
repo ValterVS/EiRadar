@@ -1756,6 +1756,7 @@
               "estimated",
               "budget",
               "awarded",
+              "homologated",
               "contract",
               "paid"
             ],
@@ -1820,6 +1821,7 @@
               "estimated",
               "budget",
               "awarded",
+              "homologated",
               "contract",
               "paid"
             ],
@@ -2081,6 +2083,20 @@
             ],
             "title": "Title"
           },
+          "localized_titles": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Localized Titles"
+          },
           "description": {
             "anyOf": [
               {
@@ -2333,6 +2349,7 @@
         "required": [
           "id",
           "title",
+          "localized_titles",
           "description",
           "source_id",
           "origin_label",
@@ -2381,6 +2398,20 @@
               }
             ],
             "title": "Title"
+          },
+          "localized_titles": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Localized Titles"
           },
           "description": {
             "anyOf": [
@@ -2460,6 +2491,7 @@
         "required": [
           "id",
           "title",
+          "localized_titles",
           "description",
           "source_id",
           "origin_label",
@@ -2635,6 +2667,24 @@
               }
             ],
             "title": "Title"
+          },
+          "localized_titles": {
+            "anyOf": [
+              {
+                "patternProperties": {
+                  "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "type": "object",
+                "maxProperties": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Localized Titles"
           },
           "description": {
             "anyOf": [
@@ -3019,6 +3069,20 @@
             ],
             "title": "Title"
           },
+          "localized_titles": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Localized Titles"
+          },
           "description": {
             "anyOf": [
               {
@@ -3066,6 +3130,7 @@
         "required": [
           "number",
           "title",
+          "localized_titles",
           "description",
           "observed_at",
           "changed",

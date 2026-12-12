@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { components } from "@contracts";
 import { readEvidence } from "@/lib/evidence-server";
-import { evidenceCopy, label } from "@/lib/evidence-copy";
+import { evidenceCopy, evidenceTitle, label } from "@/lib/evidence-copy";
 import { accountDate, isLocale } from "@/lib/i18n";
 import { requireAccount } from "@/lib/session";
 
@@ -69,7 +69,7 @@ export default async function EvidencePage({ params, searchParams }: Props) {
     </section>}
     {result && result.items.length > 0 && <ul className="evidence-list">
       {result.items.map((record) => <li key={record.id}>
-        <div><Link href={`${base}/evidence/${record.id}`}>{record.title ?? copy.noTitle}</Link>
+        <div><Link href={`${base}/evidence/${record.id}`}>{evidenceTitle(record, locale) ?? copy.noTitle}</Link>
           {record.description && <p>{record.description}</p>}</div>
         <div><p>{record.origin_label}</p><p>{label(copy.kinds, record.kind, copy.unavailable)}</p></div>
         <div><p>{record.country ?? copy.unavailable}</p><p>{record.published_on ? accountDate(record.published_on, locale) : copy.unavailable}</p></div>

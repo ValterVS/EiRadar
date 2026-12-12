@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Arrow, RadarMark } from "@/components/brand";
 import { isLocale, messages } from "@/lib/i18n";
 import type { components } from "@contracts";
-import { evidenceCopy } from "@/lib/evidence-copy";
+import { evidenceCopy, evidenceTitle } from "@/lib/evidence-copy";
 import { readEvidence } from "@/lib/evidence-server";
 import { requireAccount } from "@/lib/session";
 
@@ -32,7 +32,7 @@ export default async function Workspace({ params }: Props) {
       {latest.length > 0 ? <section className="evidence-section">
         <h2>{evidence.evidence}</h2>
         <ul className="evidence-history">{latest.map((record) => <li key={record.id}>
-          <Link className="text-action" href={`/${locale}/workspace/evidence/${record.id}`}>{record.title ?? evidence.noTitle}</Link>
+          <Link className="text-action" href={`/${locale}/workspace/evidence/${record.id}`}>{evidenceTitle(record, locale) ?? evidence.noTitle}</Link>
           <p>{record.origin_label}</p>
         </li>)}</ul>
         <Link className="text-action" href={`/${locale}/workspace/evidence`}>{evidence.evidence}<Arrow /></Link>

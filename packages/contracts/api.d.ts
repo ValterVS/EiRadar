@@ -302,7 +302,7 @@ export interface components {
              * Meaning
              * @enum {string}
              */
-            meaning: "estimated" | "budget" | "awarded" | "contract" | "paid";
+            meaning: "estimated" | "budget" | "awarded" | "homologated" | "contract" | "paid";
             /** Amount */
             amount: number | string;
             /** Currency */
@@ -318,7 +318,7 @@ export interface components {
              * Meaning
              * @enum {string}
              */
-            meaning: "estimated" | "budget" | "awarded" | "contract" | "paid";
+            meaning: "estimated" | "budget" | "awarded" | "homologated" | "contract" | "paid";
             /** Amount */
             amount: string;
             /** Currency */
@@ -420,6 +420,10 @@ export interface components {
             id: string;
             /** Title */
             title: string | null;
+            /** Localized Titles */
+            localized_titles: {
+                [key: string]: string;
+            } | null;
             /** Description */
             description: string | null;
             /** Source Id */
@@ -489,6 +493,10 @@ export interface components {
             id: string;
             /** Title */
             title: string | null;
+            /** Localized Titles */
+            localized_titles: {
+                [key: string]: string;
+            } | null;
             /** Description */
             description: string | null;
             /** Source Id */
@@ -575,6 +583,10 @@ export interface components {
             original_id: string;
             /** Title */
             title?: string | null;
+            /** Localized Titles */
+            localized_titles?: {
+                [key: string]: string;
+            } | null;
             /** Description */
             description?: string | null;
             /** Origin Label */
@@ -698,6 +710,10 @@ export interface components {
             number: number;
             /** Title */
             title: string | null;
+            /** Localized Titles */
+            localized_titles: {
+                [key: string]: string;
+            } | null;
             /** Description */
             description: string | null;
             /**

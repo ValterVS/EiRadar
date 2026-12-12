@@ -65,6 +65,7 @@ class SourceSummary(BaseModel):
 class EvidenceItem(BaseModel):
     id: UUID
     title: str | None
+    localized_titles: dict[str, str] | None
     description: str | None
     source_id: str | None
     origin_label: str
@@ -87,6 +88,7 @@ class RevisionItem(BaseModel):
 
     number: int
     title: str | None
+    localized_titles: dict[str, str] | None
     description: str | None
     observed_at: datetime
     changed: list[str]

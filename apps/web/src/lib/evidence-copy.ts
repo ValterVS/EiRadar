@@ -14,6 +14,7 @@ const pt = {
   emptyHint: "Ajuste os filtros ou cadastre uma evidência privada.",
   reference: "Referência original", originalId: "Identificador original", language: "Idioma original",
   observedOn: "Última observação", event: "Data do acontecimento", provenance: "Origem e proveniência",
+  availableTitles: "Títulos disponíveis por idioma",
   category: "Categoria", region: "Região", none: "Sem informação",
   private: "Privada", history: "Histórico de revisões", limitations: "Campos desconhecidos",
   noMissing: "Os campos essenciais estão preenchidos.", amount: "Valores registrados",
@@ -68,7 +69,7 @@ const pt = {
     inference: "Inferência", hypothesis: "Hipótese", estimate: "Estimativa",
     calculation: "Resultado de cálculo", ai_generated: "Conteúdo de IA", unknown: "Desconhecido",
   },
-  amounts: { estimated: "Estimado", budget: "Orçamento", awarded: "Adjudicado", contract: "Contratual", paid: "Pago" },
+  amounts: { estimated: "Estimado", budget: "Orçamento", awarded: "Adjudicado", homologated: "Homologado", contract: "Contratual", paid: "Pago" },
   errors: {
     too_large: "Arquivo acima do limite", invalid_header: "Cabeçalho inválido",
     too_many_rows: "Linhas acima do limite", invalid_columns: "Colunas incompatíveis com o cabeçalho",
@@ -91,6 +92,7 @@ const en: typeof pt = {
   emptyHint: "Adjust the filters or add private evidence.",
   reference: "Original reference", originalId: "Original identifier", language: "Original language",
   observedOn: "Last observed", event: "Event date", provenance: "Origin and provenance",
+  availableTitles: "Available titles by language",
   category: "Category", region: "Region", none: "No information",
   private: "Private", history: "Revision history", limitations: "Unknown fields",
   noMissing: "Essential fields are present.", amount: "Recorded amounts",
@@ -145,7 +147,7 @@ const en: typeof pt = {
     inference: "Inference", hypothesis: "Hypothesis", estimate: "Estimate",
     calculation: "Calculation result", ai_generated: "AI-generated content", unknown: "Unknown",
   },
-  amounts: { estimated: "Estimated", budget: "Budget", awarded: "Awarded", contract: "Contract value", paid: "Paid" },
+  amounts: { estimated: "Estimated", budget: "Budget", awarded: "Awarded", homologated: "Ratified by the authority", contract: "Contract value", paid: "Paid" },
   errors: {
     too_large: "File exceeds the size limit", invalid_header: "Invalid header",
     too_many_rows: "Row limit exceeded", invalid_columns: "Columns do not match the header",
@@ -160,4 +162,16 @@ export function evidenceCopy(locale: Locale) {
 
 export function label(dictionary: Record<string, string>, key: string, fallback: string) {
   return Object.hasOwn(dictionary, key) ? dictionary[key] : fallback;
+}
+
+export function evidenceTitle(
+  record: { title: string | null; localized_titles?: Record<string, string> | null },
+  locale: Locale,
+) {
+  const keys = locale === "en" ? ["en", "eng"] : ["pt-br", "pt", "por"];
+  for (const key of keys) {
+    const localized = record.localized_titles?.[key];
+    if (localized) return localized;
+  }
+  return record.title;
 }

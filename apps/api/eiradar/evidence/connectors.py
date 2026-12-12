@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from time import monotonic
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 from eiradar.evidence.normalize import Record
 
@@ -239,6 +239,22 @@ def publication(value: str | None) -> tuple[date | None, str | None]:
     return stamp.date(), value if stamp.tzinfo else None
 
 
+def pncp_reference(link: str | None) -> str | None:
+    if not link:
+        return None
+    url = urlsplit(link)
+    if (
+        url.scheme == "https"
+        and url.hostname == "pncp.gov.br"
+        and url.username is None
+        and url.port in (None, 443)
+        and url.path not in ("", "/")
+    ):
+        return link
+    # Third-party system URLs do not establish a canonical PNCP reference.
+    return None
+
+
 def normalize(source: str, data: Any) -> Record:
     if not isinstance(data, dict):
         raise ValueError("invalid_record")
@@ -250,7 +266,7 @@ def normalize(source: str, data: Any) -> Record:
         amounts = []
         for field, meaning in (
             ("valorTotalEstimado", "estimated"),
-            ("valorTotalHomologado", "awarded"),
+            ("valorTotalHomologado", "homologated"),
         ):
             if data.get(field) is not None:
                 amounts.append({"meaning": meaning, "amount": data[field], "currency": "BRL"})
@@ -265,7 +281,7 @@ def normalize(source: str, data: Any) -> Record:
             "amounts": amounts,
             "procurement_type": optional_text(data, "modalidadeNome"),
             "procurement_status": optional_text(data, "situacaoCompraNome"),
-            "url": optional_text(data, "linkSistemaOrigem"),
+            "url": pncp_reference(optional_text(data, "linkSistemaOrigem")),
             "family_key": f"pncp:{original}",
         }
     elif source == "ted":
@@ -275,13 +291,26 @@ def normalize(source: str, data: Any) -> Record:
         title_map = data["notice-title"]
         if not isinstance(title_map, dict):
             raise ValueError("invalid_title")
-        language, title = next(iter(sorted(title_map.items())))
+        titles = (
+            Record.clean_titles(title_map)
+            if all(
+                isinstance(key, str) and isinstance(value, str) for key, value in title_map.items()
+            )
+            else None
+        )
+        if not titles:
+            raise ValueError("invalid_title")
+        # Choose a discovery default without inferring the original language.
+        title = next(
+            (titles[key] for key in ("pt-br", "pt", "por", "en", "eng") if key in titles),
+            next(iter(titles.values())) if len(titles) == 1 else None,
+        )
         published, stamp = publication(optional_text(data, "publication-date"))
         values = {
             "origin_label": "TED",
             "original_id": original,
             "title": title,
-            "language": language.lower(),
+            "localized_titles": title_map,
             "published_on": published,
             "original_timestamp": stamp,
             "url": f"https://ted.europa.eu/en/notice/-/detail/{quote(original, safe='')}",

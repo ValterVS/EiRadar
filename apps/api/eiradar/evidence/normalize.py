@@ -24,7 +24,11 @@ Kind = Literal[
     "ai_generated",
     "unknown",
 ]
-Meaning = Literal["estimated", "budget", "awarded", "contract", "paid"]
+Meaning = Literal["estimated", "budget", "awarded", "homologated", "contract", "paid"]
+LanguageTag = Annotated[str, Field(pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")]
+LocalizedTitles = Annotated[
+    dict[LanguageTag, Annotated[str, Field(max_length=300)]], Field(max_length=32)
+]
 Country = Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
 Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 MAX_CSV_BYTES = 64 * 1024
@@ -84,6 +88,7 @@ class Record(BaseModel):
 
     original_id: Annotated[str, Field(min_length=1, max_length=255)]
     title: Annotated[str, Field(max_length=300)] | None = None
+    localized_titles: LocalizedTitles | None = None
     description: Annotated[str, Field(max_length=8000)] | None = None
     origin_label: Annotated[str, Field(min_length=1, max_length=160)]
     url: Annotated[str, Field(max_length=1000)] | None = None
@@ -122,6 +127,21 @@ class Record(BaseModel):
         value = clean_text(value)
         return value or None
 
+    @field_validator("localized_titles")
+    @classmethod
+    def clean_titles(cls, value: dict[str, str] | None) -> dict[str, str] | None:
+        if value is None:
+            return None
+        clean: dict[str, str] = {}
+        for language, text in sorted(value.items()):
+            title = clean_text(text)
+            key = language.lower()
+            if title and key in clean and clean[key] != title:
+                raise ValueError("conflicting_localized_titles")
+            if title:
+                clean[key] = title
+        return dict(sorted(clean.items())) or None
+
     @field_validator("url")
     @classmethod
     def reference(cls, value: str | None) -> str | None:
@@ -149,7 +169,7 @@ class Record(BaseModel):
     def origin(self) -> Self:
         if not self.origin_label or not self.origin_label.strip() or not self.original_id.strip():
             raise ValueError("origin_required")
-        if self.title is None and self.description is None:
+        if self.title is None and self.description is None and not self.localized_titles:
             raise ValueError("content_required")
         return self
 
@@ -165,7 +185,7 @@ class Record(BaseModel):
                 "language",
                 "amounts",
             )
-            if not getattr(self, field)
+            if not getattr(self, field) and (field != "title" or not self.localized_titles)
         ]
 
 
@@ -176,7 +196,7 @@ class PrivateRecord(Record):
     def validate_declaration(self) -> Self:
         if self.authorization is None or len(self.authorization) < 8:
             raise ValueError("authorization_required")
-        if self.kind == "ai_generated":
+        if self.kind == "ai_generated" or self.localized_titles is not None:
             raise ValueError("unsupported_kind")
         return self
 
@@ -190,7 +210,8 @@ def digest(record: Record) -> str:
             ],
         }
     )
-    return sha256(data.model_dump_json().encode()).hexdigest()
+    exclude = {"localized_titles"} if not data.localized_titles else None
+    return sha256(data.model_dump_json(exclude=exclude).encode()).hexdigest()
 
 
 class RowError(BaseModel):

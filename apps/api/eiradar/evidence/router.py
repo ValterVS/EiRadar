@@ -101,6 +101,7 @@ def item(evidence: Evidence, revision: EvidenceRevision) -> EvidenceItem:
     return EvidenceItem(
         id=evidence.id,
         title=revision.title,
+        localized_titles=revision.localized_titles,
         description=revision.description,
         country=revision.country,
         language=revision.language,

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { components } from "@contracts";
 import { DeleteEvidence } from "@/components/evidence-actions";
-import { evidenceCopy, label } from "@/lib/evidence-copy";
+import { evidenceCopy, evidenceTitle, label } from "@/lib/evidence-copy";
 import { readEvidence } from "@/lib/evidence-server";
 import { accountDate, isLocale } from "@/lib/i18n";
 import { requireAccount } from "@/lib/session";
@@ -36,7 +36,7 @@ export default async function EvidenceDetail({ params, searchParams }: Props) {
   return <>
     <div className="workspace-intro">
       <Link className="text-action" href={base}>← {copy.evidence}</Link>
-      <h1>{record.title ?? copy.noTitle}</h1>
+      <h1>{evidenceTitle(record, locale) ?? copy.noTitle}</h1>
       <p>{record.origin_label}{record.private ? ` · ${copy.private}` : ""}</p>
     </div>
     {record.description && <p className="evidence-description">{record.description}</p>}
@@ -47,6 +47,13 @@ export default async function EvidenceDetail({ params, searchParams }: Props) {
         {fields.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value ?? copy.unavailable}</dd></div>)}
       </dl>
     </section>
+    {record.localized_titles && <section className="evidence-section">
+      <h2>{copy.availableTitles}</h2>
+      <dl className="evidence-meta">
+        {Object.entries(record.localized_titles).map(([language, title]) =>
+          <div key={language}><dt>{language}</dt><dd lang={language}>{title}</dd></div>)}
+      </dl>
+    </section>}
     {record.amounts.length > 0 && <section className="evidence-section">
       <h2>{copy.amount}</h2><p>{copy.originalCurrency}</p>
       <ul className="evidence-amounts">{record.amounts.map((amount, index) => <li key={index}>
@@ -70,7 +77,7 @@ export default async function EvidenceDetail({ params, searchParams }: Props) {
       <h2>{copy.history}</h2>
       <ol className="evidence-history">{record.history.map((revision) => <li key={revision.number}>
         <strong>{copy.revision} {revision.number}</strong> · {date(revision.observed_at)}
-        {revision.title && <p>{revision.title}</p>}
+        {evidenceTitle(revision, locale) && <p>{evidenceTitle(revision, locale)}</p>}
         {revision.description && revision.description !== record.description && <p>{revision.description}</p>}
       </li>)}</ol>
       <div className="evidence-pages">

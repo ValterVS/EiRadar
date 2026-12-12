@@ -217,6 +217,7 @@ class EvidenceRevision(Base):
     )
     number: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str | None] = mapped_column(String(300))
+    localized_titles: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     description: Mapped[str | None] = mapped_column(Text)
     search_document: Mapped[str] = mapped_column(
         TSVECTOR,
