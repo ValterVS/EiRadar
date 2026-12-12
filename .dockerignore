@@ -1,0 +1,12 @@
+.git
+.env*
+**/.venv
+**/__pycache__
+**/.ruff_cache
+**/.mypy_cache
+**/.pytest_cache
+**/node_modules
+**/.next
+**/test-results
+**/playwright-report
+artifacts/
