@@ -1,0 +1,32 @@
+[project]
+name = "eiradar-api"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "alembic>=1.16,<2",
+  "argon2-cffi>=25,<26",
+  "fastapi>=0.120,<1",
+  "psycopg[binary]>=3.2,<4",
+  "pydantic[email]>=2.11,<3",
+  "pydantic-settings>=2.10,<3",
+  "sqlalchemy>=2.0,<2.1",
+  "uvicorn>=0.38,<1",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28,<1", "mypy>=1.18,<3", "pip-audit>=2.9,<3", "pytest>=8,<10", "ruff>=0.14,<1"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+strict = true
+packages = ["eiradar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

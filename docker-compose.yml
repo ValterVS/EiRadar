@@ -1,0 +1,63 @@
+name: eiradar
+x-api-environment: &api-environment
+  DATABASE_URL: postgresql+psycopg://eiradar:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/eiradar
+  PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+  AUTH_RATE_SECRET: ${AUTH_RATE_SECRET:?Set AUTH_RATE_SECRET in .env}
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  SESSION_HOURS: ${SESSION_HOURS:-168}
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: eiradar
+      POSTGRES_USER: eiradar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build: *api-build
+    image: eiradar-api:local
+    environment: *api-environment
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build: *api-build
+    image: eiradar-api:local
+    environment: *api-environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8100/api/ready', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      API_INTERNAL_URL: http://api:8100
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  postgres-data:
