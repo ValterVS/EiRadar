@@ -80,6 +80,7 @@ export function CsvImport({ locale }: { locale: Locale }) {
   const copy = evidenceCopy(locale);
   const router = useRouter();
   const [raw, setRaw] = useState("");
+  const [fileName, setFileName] = useState("");
   const [preview, setPreview] = useState<{ input: Schemas["CsvInput"]; result: Schemas["CsvPreview"]; key: string }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
@@ -116,6 +117,7 @@ export function CsvImport({ locale }: { locale: Locale }) {
     else {
       setPreview(undefined);
       setRaw("");
+      setFileName("");
       setSuccess(copy.recorded);
       router.refresh();
     }
@@ -123,22 +125,34 @@ export function CsvImport({ locale }: { locale: Locale }) {
 
   return <div className="form-stack">
     <form className="form-stack" onSubmit={validate} onChange={() => setPreview(undefined)}>
-      <label className="field">{copy.upload}<input type="file" accept=".csv,text/csv" onChange={async (event) => {
+      <div className="field csv-file">
+        <input className="sr-only" id="evidence-csv-file" type="file" accept=".csv,text/csv"
+          aria-describedby="evidence-csv-file-note" onChange={async (event) => {
         const file = event.target.files?.[0];
+        event.target.value = "";
         if (!file) return;
         if (file.size > 65536) {
           setRaw("");
+          setFileName("");
           setError(copy.errors.too_large);
           return;
         }
         try {
           setRaw(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
+          setFileName(file.name);
           setError(undefined);
         } catch {
           setRaw("");
+          setFileName("");
           setError(copy.errors.invalid_csv);
         }
-      }} /><span className="field-hint">{copy.csvHint}</span></label>
+        }} />
+        <div className="csv-file-row">
+          <label className="button button-quiet" htmlFor="evidence-csv-file">{copy.upload}</label>
+          <span>{fileName || copy.noFile}</span>
+        </div>
+        <span id="evidence-csv-file-note" className="field-hint">{copy.csvHint}</span>
+      </div>
       <details><summary>{copy.fields}</summary><code className="csv-header">original_id,origin_label,title,description,url,kind,language,country,region,published_on,event_on,category,amount,currency,meaning,reference_on,contract_id</code></details>
       <label className="field">{copy.csvText}<textarea value={raw} onChange={(event) => setRaw(event.target.value)} maxLength={65536} rows={5} required /></label>
       <label className="field">{copy.rights}<textarea name="authorization" required minLength={8} maxLength={500} rows={2} />
@@ -150,7 +164,7 @@ export function CsvImport({ locale }: { locale: Locale }) {
       <strong>{copy.accepted} {preview.result.accepted} · {copy.rejected} {preview.result.errors.length}</strong>
       {preview.result.sample.length > 0 && <ul>{preview.result.sample.map((text, index) => <li key={index}>{text ?? copy.noTitle}</li>)}</ul>}
       {preview.result.errors.length > 0 && <>
-        <ul>{preview.result.errors.slice(0, 20).map((issue, index) => <li key={index}>
+        <ul>{preview.result.errors.map((issue, index) => <li key={index}>
           {copy.row} {issue.line} · {issue.field} · {label(copy.errors, issue.code, copy.failure)}
         </li>)}</ul>
         {preview.result.accepted > 0 && <label className="check-label">

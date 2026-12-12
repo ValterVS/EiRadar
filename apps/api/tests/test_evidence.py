@@ -320,3 +320,46 @@ def test_only_conditional_sources_are_seeded(client):
     assert {row["governance"] for row in result} == {"conditional"}
     assert {row["operation"] for row in result} == {"disabled"}
     assert client.post("/api/sources", json={"operation": "ready"}).status_code == 405
+
+
+def test_offline_pilot_budget_is_cumulative(monkeypatch):
+    monkeypatch.setattr(settings(), "external_collections", True)
+    monkeypatch.setattr(worker, "fetch_page", lambda *_: pytest.fail("unexpected acquisition"))
+    with Session(engine()) as db, db.begin():
+        review_source(db, "pncp", allowed_review())
+        db.add(
+            ProcessingJob(
+                kind="collect",
+                source_id="pncp",
+                policy_version=2,
+                state="succeeded",
+                request_count=20,
+                received=30,
+                created_at=datetime.now(UTC) - timedelta(days=1),
+            )
+        )
+        identifier = enqueue_collection(db, "pncp", WINDOW).id
+    for _ in range(3):
+        worker.run_once(Event())
+    with Session(engine()) as db:
+        job = db.get(ProcessingJob, identifier)
+        assert job.request_count == 0 and not job.complete
+        assert job.error_code == "pilot_budget_reached"
+
+
+def test_matching_references_do_not_merge_identities(client):
+    account(client, "relationships@example.com")
+    declared = {**RECORD, "rights_confirmed": True}
+    first = client.post("/api/evidence", json=declared).json()
+    mirror = client.post(
+        "/api/evidence", json={**declared, "original_id": "separate-record"}
+    ).json()
+    assert first["id"] != mirror["id"]
+    detail = client.get(f"/api/evidence/{first['id']}").json()
+    assert detail["related"] == [
+        {
+            "id": mirror["id"],
+            "title": RECORD["title"],
+            "relation": "possible_duplicate",
+        }
+    ]

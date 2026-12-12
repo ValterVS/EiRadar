@@ -17,6 +17,7 @@ export default async function Sources({ params }: { params: Promise<{ locale: st
       {sources?.map((source) => <article key={source.id} className="source-row">
         <div><h2><a href={source.official_url} rel="noreferrer">{source.name}</a></h2>
           <p>{source.publisher} · {source.country}</p>
+          <p>{label(copy.sourceLimits, source.id, copy.unavailable)}</p>
           <a className="text-action" href={source.documentation_url} rel="noreferrer">{copy.documentation}</a>
         </div>
         <dl className="evidence-meta">
@@ -29,7 +30,11 @@ export default async function Sources({ params }: { params: Promise<{ locale: st
             : copy.noRun}</dd></div>
           {source.last_collection && <>
             <div><dt>{copy.requests}</dt><dd>{source.last_collection.requests}</dd></div>
-            <div><dt>{copy.pages}</dt><dd>{source.last_collection.pages}</dd></div>
+            <div><dt>{copy.pages}</dt><dd>{source.last_collection.pages} · {source.last_collection.result.complete ? copy.coverageComplete : copy.coveragePartial}</dd></div>
+            <div><dt>{copy.received}</dt><dd>{source.last_collection.result.received}</dd></div>
+            <div><dt>{copy.accepted}</dt><dd>{source.last_collection.result.accepted}</dd></div>
+            <div><dt>{copy.rejected}</dt><dd>{source.last_collection.result.rejected}</dd></div>
+            <div><dt>{copy.duplicates}</dt><dd>{source.last_collection.result.duplicates}</dd></div>
           </>}
         </dl>
       </article>)}

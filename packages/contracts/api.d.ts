@@ -328,6 +328,23 @@ export interface components {
             /** Contract Id */
             contract_id?: string | null;
         };
+        /** CollectionStats */
+        CollectionStats: {
+            /** State */
+            state: string;
+            /** Received */
+            received: number;
+            /** Accepted */
+            accepted: number;
+            /** Revised */
+            revised: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Rejected */
+            rejected: number;
+            /** Complete */
+            complete: boolean;
+        };
         /** ConfirmCsv */
         ConfirmCsv: {
             /** Csv */
@@ -362,7 +379,7 @@ export interface components {
              * Format: date
              */
             end: string;
-            result: components["schemas"]["JobSummary"];
+            result: components["schemas"]["CollectionStats"];
             /** Requests */
             requests: number;
             /** Pages */

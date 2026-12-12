@@ -24,10 +24,21 @@ class JobSummary(BaseModel):
     error_code: str | None
 
 
+class CollectionStats(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    state: str
+    received: int
+    accepted: int
+    revised: int
+    duplicates: int
+    rejected: int
+    complete: bool
+
+
 class Coverage(BaseModel):
     start: date
     end: date
-    result: JobSummary
+    result: CollectionStats
     requests: int
     pages: int
 

@@ -332,3 +332,7 @@ main:focus { outline: none; }
   .money-fields { grid-template-columns: 1fr 1fr; }
   .money-fields > :first-child { grid-column: 1 / -1; }
 }
+.csv-file-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.csv-file-row label { cursor: pointer; }
+.csv-file-row span { overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
+.csv-file:focus-within .button { outline: 2px solid var(--focus); outline-offset: 4px; }

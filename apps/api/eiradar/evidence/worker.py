@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Event
 
 from pydantic import ValidationError
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -87,7 +87,7 @@ def process_step(claim: Claim) -> bool:
             return False
         check_collection(db, job)
         assert job.source_id is not None and job.payload is not None
-        _, policy = load_policy(db, job.source_id)
+        registry, policy = load_policy(db, job.source_id)
         page_size = min(PAGE_SIZE, policy.record_limit)
         if (
             job.request_count >= policy.request_limit
@@ -95,6 +95,16 @@ def process_step(claim: Claim) -> bool:
         ):
             finish(db, job, "succeeded", "limit_reached")
             return False
+        if registry.qualification == "offline_validated":
+            requests, records = db.execute(
+                select(
+                    func.coalesce(func.sum(ProcessingJob.request_count), 0),
+                    func.coalesce(func.sum(ProcessingJob.received), 0),
+                ).where(ProcessingJob.source_id == registry.id)
+            ).one()
+            if requests >= 20 or records + page_size > 200:
+                finish(db, job, "succeeded", "pilot_budget_reached")
+                return False
         source = job.source_id
         request_number = job.request_count + 1
         page_number = job.checkpoint + 1

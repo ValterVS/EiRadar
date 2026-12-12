@@ -1868,6 +1868,49 @@
         ],
         "title": "Amount"
       },
+      "CollectionStats": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "received": {
+            "type": "integer",
+            "title": "Received"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "revised": {
+            "type": "integer",
+            "title": "Revised"
+          },
+          "duplicates": {
+            "type": "integer",
+            "title": "Duplicates"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "received",
+          "accepted",
+          "revised",
+          "duplicates",
+          "rejected",
+          "complete"
+        ],
+        "title": "CollectionStats"
+      },
       "ConfirmCsv": {
         "properties": {
           "csv": {
@@ -1921,7 +1964,7 @@
             "title": "End"
           },
           "result": {
-            "$ref": "#/components/schemas/JobSummary"
+            "$ref": "#/components/schemas/CollectionStats"
           },
           "requests": {
             "type": "integer",

@@ -14,3 +14,9 @@ Os contratos offline representam hipóteses de integração. PNCP usa o número 
 Preencha no registro de revisão os termos e a licença aplicáveis ao conteúdo, direitos de coleta, uso comercial, armazenamento, compartilhamento e atribuição. Documente retenção, retirada, tratamento de dados pessoais e eventual processamento por IA, que começa desabilitado. Confirme autenticação, custo, cotas, atualização, filtros, limites de paginação, identificadores, dependências e datas de revisão antes de autorizar. A licença de um SDK ou de uma especificação nunca substitui a licença dos registros.
 
 As três fontes prioritárias representam contratações públicas. Cada portal oferece cobertura institucional própria. Sobreposições e republicações devem preservar a cadeia de proveniência. Essa cobertura não permite extrapolar demanda privada.
+
+| Fonte | Contrato candidato testado localmente | Limitação decisiva |
+| --- | --- | --- |
+| PNCP | `GET https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao` | Consulta provisória de pregão eletrônico. Modalidade, significado de valor homologado e cobertura precisam de cotejo oficial. |
+| TED | `POST https://api.ted.europa.eu/v3/notices/search` | Campos mínimos de aviso. Revisar sintaxe, unidade de data, mapa de idiomas e paginação contra documentação e resposta reais. |
+| Find a Tender | `GET https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages` | O contrato de continuação não foi confirmado. O worker guarda registros permitidos da página recebida e marca a execução incompleta. |

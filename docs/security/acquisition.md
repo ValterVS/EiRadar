@@ -16,7 +16,7 @@ O contrato de continuação de Find a Tender permanece por homologar. Se a prime
 
 A entrega é pelo menos uma vez com efeitos idempotentes. `FOR UPDATE SKIP LOCKED` distribui trabalhos. Leases de 90 segundos, renovados entre passos, e UUID de posse protegem contra gravações atrasadas. A transação fecha antes de rede externa. Efeitos de uma página, contadores e checkpoint confirmam juntos. Interrupção depois de reservar uma chamada pode consumir orçamento sem resposta observável. A auditoria preserva a reserva e o estado indeterminado. Cancelamento é cooperativo. Uma requisição já reservada pode terminar durante a alteração de política ou pedido de cancelamento. O worker revalida a regra antes de persistir.
 
-O limite inicial é uma coleta ativa por fonte e um intervalo mínimo de 15 minutos entre coletas. Cada trabalho permite até 20 requisições e 200 registros conforme política, com janela máxima de sete dias e três tentativas. A aquisição periódica exige `EXTERNAL_SCHEDULE=true`. A limpeza de contas e retenção de evidências é agendada diariamente sem acesso externo.
+O limite inicial é uma coleta ativa por fonte e um intervalo mínimo de 15 minutos entre coletas. Cada trabalho permite até 20 requisições e 200 registros conforme política. Um piloto autorizado de fonte validada offline usa um teto cumulativo por fonte antes da homologação, sem agendamento periódico. Cada coleta tem janela máxima de sete dias e três tentativas. A aquisição periódica exige `EXTERNAL_SCHEDULE=true`. A limpeza de contas e retenção de evidências é agendada diariamente sem acesso externo.
 
 ```bash
 docker compose logs --tail 100 worker

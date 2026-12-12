@@ -42,6 +42,8 @@ test("synthetic evaluation of the private evidence and import workflows", async 
   await manual.getByLabel("Referência original").fill("https://example.com/evaluation");
   await manual.getByLabel("Publicação", { exact: true }).fill("2026-04-20");
   await manual.getByLabel("País", { exact: true }).fill("BR");
+  await manual.getByLabel("Valor", { exact: true }).fill("12500.45");
+  await manual.getByLabel("Moeda", { exact: true }).fill("BRL");
   await manual.getByLabel("Fundamento da autorização").fill(basis);
   await manual.getByRole("checkbox").check();
   await manual.getByRole("button", { name: "Salvar evidência" }).click();
@@ -50,9 +52,11 @@ test("synthetic evaluation of the private evidence and import workflows", async 
 
   await page.getByText("Importar CSV", { exact: true }).click();
   const csv = page.locator("details").filter({ hasText: "Importar CSV" });
-  await csv.getByLabel("Conteúdo CSV").fill(
-    `original_id,origin_label,title,country\nsynthetic-review-02,${origin},${csvTitle},BR\n`,
-  );
+  const csvContent = `original_id,origin_label,title,country\nsynthetic-review-02,${origin},${csvTitle},BR\n`;
+  await csv.getByLabel("Selecionar CSV UTF-8").setInputFiles({
+    name: "avaliacao-sintetica.csv", mimeType: "text/csv", buffer: Buffer.from(csvContent),
+  });
+  await expect(csv.getByLabel("Conteúdo CSV")).toHaveValue(csvContent);
   await csv.getByLabel("Fundamento da autorização").fill(basis);
   await csv.getByRole("checkbox").check();
   await csv.getByRole("button", { name: "Validar CSV" }).click();
@@ -71,6 +75,8 @@ test("synthetic evaluation of the private evidence and import workflows", async 
   await expect(page.getByRole("link", { name: csvTitle })).toBeVisible();
   await snapshot("workspace");
   await navigation.getByRole("link", { name: "Evidências" }).click();
+  await expect(page.getByRole("heading", { name: "Evidências", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: csvTitle })).toBeVisible();
   await snapshot("list");
   await page.getByLabel("Pesquisar texto").fill("estoque");
   await page.getByLabel("País", { exact: true }).fill("BR");
@@ -80,6 +86,7 @@ test("synthetic evaluation of the private evidence and import workflows", async 
   await page.getByRole("link", { name: title }).click();
   await expect(page.getByRole("link", { name: /Referência original/ })).toHaveAttribute("href", "https://example.com/evaluation");
   await expect(page.getByRole("heading", { name: "Histórico de revisões" })).toBeVisible();
+  await expect(page.getByText(/R\$\s*12\.500,45/)).toBeVisible();
   const privatePath = new URL(page.url()).pathname;
   await snapshot("detail");
 
@@ -91,12 +98,16 @@ test("synthetic evaluation of the private evidence and import workflows", async 
   await expect(other.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await other.close();
 
-  await page.context().addCookies([{ name: "eiradar_theme", value: "dark", url: page.url() }]);
-  await page.reload();
+  await navigation.getByRole("link", { name: "Configurações" }).click();
+  const preferences = page.getByRole("region", { name: "Preferências" });
+  await preferences.getByLabel("Escuro").check();
+  await preferences.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(preferences.getByRole("status")).toHaveText("Alterações salvas.");
+  await page.goto(privatePath);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await snapshot("detail-dark");
-  for (const route of ["evidence", "sources", "imports"]) {
-    await page.goto(`/pt-BR/workspace/${route}`);
+  for (const route of ["/pt-BR/workspace/evidence", "/pt-BR/workspace/sources", "/pt-BR/workspace/imports", privatePath]) {
+    await page.goto(route);
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 1024], [390, 844], [360, 800]]) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

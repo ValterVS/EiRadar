@@ -20,6 +20,7 @@ from eiradar.evidence.models import (
 )
 from eiradar.evidence.normalize import Amount, Country, Kind, PrivateRecord, parse_csv
 from eiradar.evidence.schemas import (
+    CollectionStats,
     ConfirmCsv,
     Coverage,
     CsvInput,
@@ -127,7 +128,7 @@ def source_summary(db: Database, source: Source, policy: SourcePolicy) -> Source
         coverage = Coverage(
             start=previous.payload["start"],
             end=previous.payload["end"],
-            result=JobSummary.model_validate(previous),
+            result=CollectionStats.model_validate(previous),
             requests=previous.request_count,
             pages=previous.checkpoint,
         )

@@ -84,7 +84,9 @@ def review_source(db: Session, source_id: str, review: Review) -> None:
     source.policy_version = policy.version
     if source.operation == "ready" and not authorized(source, policy):
         raise AcquisitionError("incomplete_policy")
-    if review.interval_hours and not authorized(source, policy):
+    if review.interval_hours and (
+        not authorized(source, policy) or source.qualification == "offline_validated"
+    ):
         raise AcquisitionError("invalid_schedule")
     source.interval_hours = review.interval_hours
     source.next_collection = (
